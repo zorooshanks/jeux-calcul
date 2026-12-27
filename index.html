@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Calcul Malin</title>
+<style>
+  :root { --bg:#eef6ff; --primary:#2563eb; --ok:#16a34a; --ko:#dc2626; --text:#1e1b4b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; justify-content:center; }
+  #app { width:100%; max-width:520px; padding:12px; }
+  .logo { width:64px; height:auto; flex-shrink:0; }
+  @media (min-width: 900px) {
+    #app { max-width:1000px; padding:24px; }
+    .logo { width:100px; }
+    h1 { font-size:2.4rem; }
+    .rows { grid-template-columns:repeat(5,1fr); gap:10px; }
+    .lab { font-size:1.15rem; }
+    .row input { width:68px; font-size:1.4rem; }
+    .question { font-size:3.2rem; }
+    .band { font-size:1.6rem; }
+    .pb { padding:12px 0; font-size:1.1rem; }
+    .card { padding:22px; }
+  }
+  h1 { text-align:center; margin:8px 0 12px; font-size:2rem; font-weight:900; color:#1e3a8a; }
+  h3 { margin:0 0 10px; font-size:1rem; }
+  button { font-family:inherit; cursor:pointer; }
+
+  .card { background:#fff; border-radius:20px; padding:14px; box-shadow:0 6px 18px rgba(0,0,0,.08); margin-bottom:14px; }
+  .topbar { display:flex; justify-content:space-between; font-weight:800; font-size:.95rem; margin-bottom:8px; gap:8px; }
+  .bar { height:10px; background:#dbeafe; border-radius:8px; overflow:hidden; margin-bottom:14px; }
+  .bar > div { height:100%; width:0; background:var(--ok); transition:width .3s; }
+
+  /* Colonne façon affiche */
+  .opcard { border:4px solid var(--c); border-radius:20px; overflow:hidden; }
+  .band { background:var(--c); color:#fff; font-size:1.3rem; font-weight:900; text-align:center; padding:10px 8px; text-transform:uppercase; letter-spacing:.5px; }
+  .rows { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px; }
+  .row { display:flex; align-items:center; gap:6px; padding:6px 8px; border:2px solid #e2e8f0; border-radius:12px; background:#fff; }
+  .row.ok { border-color:var(--ok); background:#f0fdf4; }
+  .row.ko { border-color:var(--ko); background:#fef2f2; }
+  .lab { flex:1; font-size:1.15rem; font-weight:700; white-space:nowrap; }
+  .row input { width:64px; text-align:center; font-size:1.3rem; font-weight:800; padding:4px; border:2px solid #cbd5e1; border-radius:10px; font-family:inherit; }
+  .row input:focus { outline:none; border-color:var(--c); }
+  .row input[readonly] { border-color:transparent; background:transparent; color:var(--ok); }
+  .corr { min-width:22px; color:var(--ko); font-weight:900; font-size:1rem; }
+  .feedback { min-height:44px; text-align:center; font-size:1.05rem; font-weight:800; margin:6px 12px 8px; color:var(--text); }
+  .feedback.ok { color:var(--ok); }
+  .feedback.ko { color:var(--ko); }
+  .big { display:block; width:calc(100% - 24px); margin:0 12px 14px; padding:14px; border:none; border-radius:14px; background:var(--primary); color:#fff; font-size:1.1rem; font-weight:800; }
+  .big:disabled { background:#a5b4fc; cursor:not-allowed; }
+  @keyframes pop { 0% { transform:scale(1); } 50% { transform:scale(1.06); } 100% { transform:scale(1); } }
+  @keyframes shake { 0%,100% { transform:translateX(0); } 20% { transform:translateX(-7px); } 40% { transform:translateX(7px); } 60% { transform:translateX(-5px); } 80% { transform:translateX(5px); } }
+  .row.pop { animation:pop .4s ease; }
+  .row.shake { animation:shake .4s ease; }
+
+  /* Choix de colonne */
+  .pgroup { margin-bottom:10px; }
+  .pname { font-weight:900; color:var(--c); margin-bottom:4px; font-size:.95rem; }
+  .pbtns { display:grid; grid-template-columns:repeat(9,1fr); gap:4px; }
+  .pb { padding:8px 0; border:2px solid var(--c); border-radius:10px; background:#fff; color:var(--c); font-weight:900; }
+  .pb.done { background:var(--c); color:#fff; }
+  .pb.cur { box-shadow:0 0 0 3px #facc15; }
+  .pb:disabled { opacity:.35; cursor:not-allowed; }
+  .link { display:block; width:100%; margin-top:6px; padding:8px; border:none; background:none; color:var(--primary); font-weight:700; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header style="display:flex;align-items:center;gap:12px;margin:4px 0 14px">
+    <img src="logo.png" alt="AfnaySoft" class="logo">
+    <h1 style="margin:0;flex:1;text-align:right">🧮 Calcul Malin</h1>
+  </header>
+  <p style="text-align:center;margin:-6px 0 10px"><button id="soundBtn" style="padding:6px 14px;border:2px solid #2563eb;border-radius:12px;background:#fff;color:#2563eb;font-weight:800">🔊 Son activé</button></p>
+
+  <div class="card">
+    <div class="topbar"><span id="progress"></span><span id="doneCount"></span></div>
+    <div class="bar"><div id="bar"></div></div>
+
+    <section id="col" class="opcard">
+      <div id="band" class="band"></div>
+      <div id="rows" class="rows"></div>
+      <p id="feedback" class="feedback"></p>
+      <button id="validBtn" class="big">Vérifier</button>
+    </section>
+  </div>
+
+  <div class="card">
+    <h3>Choisir une colonne</h3>
+    <div id="picker"></div>
+    <button id="resetBtn" class="link">Recommencer depuis le début</button>
+  </div>
+</div>
+
+<script>
+const OPS = [
+  { s:'+', name:'Addition',       color:'#16a34a' },
+  { s:'−', name:'Soustraction',   color:'#dc2626' },
+  { s:'×', name:'Multiplication', color:'#2563eb' },
+  { s:'÷', name:'Division',       color:'#9333ea' }
+];
+const WORDS = ['','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE'];
+const PROG_KEY = 'calcul-malin-progression';
+const $ = id => document.getElementById(id);
+
+/*
+  Ordre : addition (table 1 à 9), puis soustraction, multiplication, division.
+  Chaque colonne part de 0 et va jusqu'à 9 :
+  - Addition       : k + 0 … k + 9
+  - Soustraction   : a − k pour a = 0 … 9 (résultats négatifs possibles)
+  - Multiplication : k × 0 … k × 9
+  - Division       : (k × 0) ÷ k … (k × 9) ÷ k
+*/
+function makeRows(op, k) {
+  const rows = [];
+  if (op === '+') for (let b = 0; b <= 9; b++) rows.push({ a:k, b, sym:'+', ans:k + b });
+  if (op === '−') for (let a = 0; a <= 9; a++) rows.push({ a, b:k, sym:'−', ans:a - k });
+  if (op === '×') for (let b = 0; b <= 9; b++) rows.push({ a:k, b, sym:'×', ans:k * b });
+  if (op === '÷') for (let q = 0; q <= 9; q++) rows.push({ a:k * q, b:k, sym:'÷', ans:q });
+  return rows;
+}
+
+const COLUMNS = [];
+OPS.forEach(o => {
+  for (let k = 1; k <= 9; k++) {
+    COLUMNS.push({ op:o.s, name:o.name, color:o.color, k, rows:makeRows(o.s, k) });
+  }
+});
+const N = COLUMNS.length;
+
+/* Progression sauvegardée dans le navigateur */
+function loadProg() {
+  try {
+    const p = JSON.parse(localStorage.getItem(PROG_KEY));
+    if (p) return p;
+  } catch (e) {}
+  return { unlocked:0, done:{}, answers:{} };
+}
+function saveProg() {
+  try { localStorage.setItem(PROG_KEY, JSON.stringify(prog)); } catch (e) {}
+}
+
+let prog = loadProg();
+let cur = Math.min(prog.unlocked, N - 1);
+
+function clean(v) {
+  return v.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '').slice(0, 3);
+}
+function doneCount() { return Object.keys(prog.done).length; }
+
+function renderColumn() {
+  const col = COLUMNS[cur];
+  const isDone = !!prog.done[cur];
+  $('col').style.setProperty('--c', col.color);
+  $('band').textContent = `${col.name} · table de ${WORDS[col.k]}`;
+  $('progress').textContent = `Colonne ${cur + 1} / ${N}`;
+  $('doneCount').textContent = `✅ ${doneCount()} réussie(s)`;
+  $('bar').style.width = (doneCount() / N * 100) + '%';
+
+  const rows = $('rows');
+  rows.innerHTML = '';
+  col.rows.forEach((r, i) => {
+    const d = document.createElement('div');
+    d.className = 'row' + (isDone ? ' ok' : '');
+    d.innerHTML = `<span class="lab">${r.a} ${r.sym} ${r.b} =</span>` +
+                  `<input type="text" inputmode="numeric" autocomplete="off" maxlength="4">` +
+                  `<span class="corr"></span>`;
+    const inp = d.querySelector('input');
+    if (isDone) { inp.value = prog.answers[cur][i]; inp.readOnly = true; }
+    inp.addEventListener('input', e => { e.target.value = clean(e.target.value); });
+    inp.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      onEnter(i);
+    });
+    rows.appendChild(d);
+  });
+
+  const fb = $('feedback');
+  fb.textContent = isDone ? '🎉 Colonne réussie : 10 / 10' : '';
+  fb.className = 'feedback' + (isDone ? ' ok' : '');
+
+  const btn = $('validBtn');
+  if (isDone) {
+    btn.textContent = cur + 1 < N ? 'Colonne suivante ➜' : '🏆 Toutes les colonnes sont réussies';
+    btn.disabled = cur + 1 >= N;
+  } else {
+    btn.textContent = 'Vérifier';
+    btn.disabled = false;
+  }
+  renderPicker();
+}
+
+function onEnter(i) {
+  const inputs = [...$('rows').querySelectorAll('input')];
+  if (i < inputs.length - 1) inputs[i + 1].focus();
+  else validate();
+}
+
+function validate() {
+  if (prog.done[cur]) return next();
+  const col = COLUMNS[cur];
+  const inputs = [...$('rows').querySelectorAll('input')];
+  let ok = 0;
+
+  inputs.forEach((inp, i) => {
+    const row = inp.closest('.row');
+    const corr = row.querySelector('.corr');
+    const ans = col.rows[i].ans;
+    const v = inp.value.trim();
+    const good = v !== '' && v !== '-' && parseInt(v, 10) === ans;
+    if (good) {
+      ok++;
+      row.className = 'row ok';
+      void row.offsetWidth;
+      row.classList.add('pop');
+      inp.readOnly = true;
+      corr.textContent = '';
+    } else {
+      row.className = 'row ko';
+      void row.offsetWidth;
+      row.classList.add('shake');
+      corr.textContent = ans;
+    }
+  });
+
+  if (ok === col.rows.length) playApplause(); else playFail();
+
+  const fb = $('feedback');
+  if (ok === col.rows.length) {
+    prog.done[cur] = true;
+    prog.answers[cur] = inputs.map(inp => inp.value.trim());
+    if (cur + 1 < N) prog.unlocked = Math.max(prog.unlocked, cur + 1);
+    saveProg();
+    renderColumn();
+    return;
+  }
+
+  fb.textContent = `${ok} / ${col.rows.length} : corrige les cases rouges puis valide à nouveau.`;
+  fb.className = 'feedback ko';
+}
+
+function next() {
+  if (cur + 1 < N) {
+    cur++;
+    renderColumn();
+    window.scrollTo(0, 0);
+  }
+}
+
+function renderPicker() {
+  const p = $('picker');
+  p.innerHTML = '';
+  OPS.forEach(o => {
+    const g = document.createElement('div');
+    g.className = 'pgroup';
+    g.style.setProperty('--c', o.color);
+    g.innerHTML = `<div class="pname">${o.name}</div><div class="pbtns"></div>`;
+    const box = g.querySelector('.pbtns');
+    COLUMNS.forEach((c, idx) => {
+      if (c.op !== o.s) return;
+      const b = document.createElement('button');
+      b.className = 'pb';
+      b.textContent = c.k;
+      if (prog.done[idx]) b.classList.add('done');
+      if (idx === cur) b.classList.add('cur');
+      if (idx > prog.unlocked) b.disabled = true;
+      b.onclick = () => { cur = idx; renderColumn(); window.scrollTo(0, 0); };
+      box.appendChild(b);
+    });
+    p.appendChild(g);
+  });
+}
+
+$('validBtn').onclick = () => (prog.done[cur] ? next() : validate());
+$('resetBtn').onclick = () => {
+  if (!confirm('Recommencer depuis la première colonne ?')) return;
+  prog = { unlocked:0, done:{}, answers:{} };
+  cur = 0;
+  saveProg();
+  renderColumn();
+};
+
+/* ---------- SONS ---------- */
+let soundOn = localStorage.getItem('calcul-malin-son') !== 'off';
+let audioCtx = null;
+function audio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+/* Applaudissements : le fichier MP3 fourni ; à défaut, le son synthétisé ci-dessous */
+function playApplause() {
+  if (!soundOn) return;
+  const a = new Audio('applause.mp3');
+  a.volume = 0.9;
+  a.play().catch(() => synthApplause());
+}
+
+/* Applaudissements synthétisés : une foule de claquements, dans une petite salle (réverbération) */
+let reverbIn = null;
+function room(c) {
+  if (reverbIn) return reverbIn;
+  // Réponse impulsionnelle : bruit qui s'éteint en 1,4 s
+  const len = 1.4;
+  const ir = c.createBuffer(2, Math.floor(c.sampleRate * len), c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let j = 0; j < d.length; j++) {
+      d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 2.5);
+    }
+  }
+  const conv = c.createConvolver();
+  conv.buffer = ir;
+  const wet = c.createGain();
+  wet.gain.value = 0.35;
+  conv.connect(wet); wet.connect(c.destination);
+  reverbIn = conv;
+  return conv;
+}
+
+function synthApplause() {
+  const c = audio();
+  const t0 = c.currentTime + 0.02;
+  const out = c.createGain();
+  out.gain.value = 0.9;
+  out.connect(c.destination);
+  out.connect(room(c));
+
+  // Fond sonore de la foule : bruit grave qui monte puis s'estompe
+  const bedLen = 3;
+  const bed = c.createBuffer(1, Math.floor(c.sampleRate * bedLen), c.sampleRate);
+  const bd = bed.getChannelData(0);
+  for (let j = 0; j < bd.length; j++) bd[j] = Math.random() * 2 - 1;
+  const bsrc = c.createBufferSource();
+  bsrc.buffer = bed;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 900;
+  const bg = c.createGain();
+  bg.gain.setValueAtTime(0.0001, t0);
+  bg.gain.exponentialRampToValueAtTime(0.14, t0 + 0.3);
+  bg.gain.setValueAtTime(0.14, t0 + 1.8);
+  bg.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8);
+  bsrc.connect(lp); lp.connect(bg); bg.connect(out);
+  bsrc.start(t0);
+
+  // Claquements : nombreux, à des moments irréguliers, plus denses au milieu
+  const total = 2.4;
+  let t = 0;
+  while (t < total) {
+    const p = t / total;
+    const swell = Math.sin(Math.PI * p);            // montée puis descente
+    clap(c, out, t0 + t, (0.12 + 0.3 * Math.random()) * (0.4 + 0.6 * swell));
+    t += 0.012 + (1 - swell) * 0.07 + Math.random() * 0.03;
+  }
+}
+
+/* Un claquement : deux mains qui se frappent, bruit très bref dans une bande médiane */
+function clap(c, out, when, vol) {
+  const len = 0.025;
+  const buf = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let j = 0; j < d.length; j++) {
+    d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 6);
+  }
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const band = c.createBiquadFilter();
+  band.type = 'bandpass';
+  band.frequency.value = 700 + Math.random() * 1300;
+  band.Q.value = 0.8;
+  const g = c.createGain();
+  g.gain.value = vol;
+  src.connect(band); band.connect(g); g.connect(out);
+  src.start(when);
+}
+
+/* Échec : une glissade descendante avec un léger vibrato, façon « trombone triste » */
+function playFail() {
+  if (!soundOn) return;
+  const c = audio();
+  const t0 = c.currentTime + 0.02;
+  const dur = 1.1;
+  // Note principale
+  slide(c, 'triangle', 392, 262, t0, dur, 0.35);
+  // Octave en dessous, plus discrète, pour épaissir le son
+  slide(c, 'sine', 196, 131, t0, dur, 0.18);
+}
+
+function slide(c, type, f0, f1, t, dur, vol) {
+  const o = c.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.linearRampToValueAtTime(f1, t + dur);
+
+  // Vibrato doux qui s'accentue vers la fin de la note
+  const lfo = c.createOscillator();
+  lfo.frequency.value = 5.5;
+  const depth = c.createGain();
+  depth.gain.setValueAtTime(0, t);
+  depth.gain.linearRampToValueAtTime(7, t + dur);
+  lfo.connect(depth); depth.connect(o.frequency);
+
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.06);
+  g.gain.setValueAtTime(vol, t + dur * 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+  o.connect(g); g.connect(c.destination);
+  o.start(t); lfo.start(t);
+  o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+}
+
+function updateSoundBtn() {
+  $('soundBtn').textContent = soundOn ? '🔊 Son activé' : '🔇 Son coupé';
+}
+$('soundBtn').onclick = () => {
+  soundOn = !soundOn;
+  localStorage.setItem('calcul-malin-son', soundOn ? 'on' : 'off');
+  updateSoundBtn();
+  if (soundOn) playApplause();
+};
+
+/* ---------- INIT ---------- */
+updateSoundBtn();
+renderColumn();
+</script>
+</body>
+</html>
