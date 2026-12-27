@@ -107,10 +107,10 @@ const $ = id => document.getElementById(id);
 /*
   Ordre : addition (table 1 à 9), puis soustraction, multiplication, division.
   Chaque colonne part de 0 et va jusqu'à 9 :
-  - Addition       : k + 0 … k + 9
-  - Soustraction   : a − k pour a = 0 … 9 (résultats négatifs possibles)
-  - Multiplication : k × 0 … k × 9
-  - Division       : (k × 0) ÷ k … (k × 9) ÷ k
+- Addition       : k + 0 … k + 9
+- Soustraction   : a − k pour a = 0 … 9 (résultats négatifs possibles)
+- Multiplication : k × 0 … k × 9
+- Division       : (k × 0) ÷ k … (k × 9) ÷ k
 */
 function makeRows(op, k) {
   const rows = [];
@@ -133,7 +133,11 @@ const N = COLUMNS.length;
 function loadProg() {
   try {
     const p = JSON.parse(localStorage.getItem(PROG_KEY));
-    if (p) return p;
+    if (p) return {
+      unlocked: typeof p.unlocked === 'number' ? p.unlocked : 0,
+      done: p.done && typeof p.done === 'object' ? p.done : {},
+      answers: p.answers && typeof p.answers === 'object' ? p.answers : {}
+    };
   } catch (e) {}
   return { unlocked:0, done:{}, answers:{} };
 }
@@ -167,7 +171,10 @@ function renderColumn() {
                   `<input type="text" inputmode="numeric" autocomplete="off" maxlength="4">` +
                   `<span class="corr"></span>`;
     const inp = d.querySelector('input');
-    if (isDone) { inp.value = prog.answers[cur][i]; inp.readOnly = true; }
+    if (isDone && prog.answers[cur] && prog.answers[cur][i] !== undefined) {
+      inp.value = prog.answers[cur][i];
+      inp.readOnly = true;
+    }
     inp.addEventListener('input', e => { e.target.value = clean(e.target.value); });
     inp.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return;
@@ -273,7 +280,12 @@ function renderPicker() {
   });
 }
 
-$('validBtn').onclick = () => (prog.done[cur] ? next() : validate());
+$('validBtn').onclick = () => {
+  initApplause();
+  if (prog.done[cur]) next();
+  else validate();
+};
+
 $('resetBtn').onclick = () => {
   if (!confirm('Recommencer depuis la première colonne ?')) return;
   prog = { unlocked:0, done:{}, answers:{} };
@@ -285,25 +297,39 @@ $('resetBtn').onclick = () => {
 /* ---------- SONS ---------- */
 let soundOn = localStorage.getItem('calcul-malin-son') !== 'off';
 let audioCtx = null;
+
+// Préchargement du MP3 sans lecture automatique (attend le clic)
+const applauseAudio = new Audio('applause.mp3');
+applauseAudio.preload = 'auto';
+applauseAudio.volume = 0.9;
+applauseAudio.load();
+
 function audio() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
 }
 
+function initApplause() {
+  if (!soundOn) return;
+  audio();
+  if (applauseAudio.readyState === 0) {
+    applauseAudio.load();
+  }
+}
+
 /* Applaudissements : le fichier MP3 fourni ; à défaut, le son synthétisé ci-dessous */
 function playApplause() {
   if (!soundOn) return;
-  const a = new Audio('applause.mp3');
-  a.volume = 0.9;
-  a.play().catch(() => synthApplause());
+  initApplause();
+  applauseAudio.currentTime = 0;
+  applauseAudio.play().catch(() => synthApplause());
 }
 
 /* Applaudissements synthétisés : une foule de claquements, dans une petite salle (réverbération) */
 let reverbIn = null;
 function room(c) {
   if (reverbIn) return reverbIn;
-  // Réponse impulsionnelle : bruit qui s'éteint en 1,4 s
   const len = 1.4;
   const ir = c.createBuffer(2, Math.floor(c.sampleRate * len), c.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
@@ -329,7 +355,6 @@ function synthApplause() {
   out.connect(c.destination);
   out.connect(room(c));
 
-  // Fond sonore de la foule : bruit grave qui monte puis s'estompe
   const bedLen = 3;
   const bed = c.createBuffer(1, Math.floor(c.sampleRate * bedLen), c.sampleRate);
   const bd = bed.getChannelData(0);
@@ -347,18 +372,16 @@ function synthApplause() {
   bsrc.connect(lp); lp.connect(bg); bg.connect(out);
   bsrc.start(t0);
 
-  // Claquements : nombreux, à des moments irréguliers, plus denses au milieu
   const total = 2.4;
   let t = 0;
   while (t < total) {
     const p = t / total;
-    const swell = Math.sin(Math.PI * p);            // montée puis descente
+    const swell = Math.sin(Math.PI * p);
     clap(c, out, t0 + t, (0.12 + 0.3 * Math.random()) * (0.4 + 0.6 * swell));
     t += 0.012 + (1 - swell) * 0.07 + Math.random() * 0.03;
   }
 }
 
-/* Un claquement : deux mains qui se frappent, bruit très bref dans une bande médiane */
 function clap(c, out, when, vol) {
   const len = 0.025;
   const buf = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate);
@@ -384,9 +407,7 @@ function playFail() {
   const c = audio();
   const t0 = c.currentTime + 0.02;
   const dur = 1.1;
-  // Note principale
   slide(c, 'triangle', 392, 262, t0, dur, 0.35);
-  // Octave en dessous, plus discrète, pour épaissir le son
   slide(c, 'sine', 196, 131, t0, dur, 0.18);
 }
 
@@ -396,7 +417,6 @@ function slide(c, type, f0, f1, t, dur, vol) {
   o.frequency.setValueAtTime(f0, t);
   o.frequency.linearRampToValueAtTime(f1, t + dur);
 
-  // Vibrato doux qui s'accentue vers la fin de la note
   const lfo = c.createOscillator();
   lfo.frequency.value = 5.5;
   const depth = c.createGain();
@@ -422,7 +442,7 @@ $('soundBtn').onclick = () => {
   soundOn = !soundOn;
   localStorage.setItem('calcul-malin-son', soundOn ? 'on' : 'off');
   updateSoundBtn();
-  if (soundOn) playApplause();
+  if (soundOn) initApplause();
 };
 
 /* ---------- INIT ---------- */
