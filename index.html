@@ -7,12 +7,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Calcul Malin</title>
 <link rel="stylesheet" href="style.css">
+<style>
+  .big:disabled { background:#cbd5e1; color:#64748b; cursor:not-allowed; opacity:1; }
+</style>
 </head>
 <body>
 <div id="app">
   <header style="display:flex;align-items:center;gap:12px;margin:4px 0 14px">
     <img src="logo.png" alt="AfnaySoft" class="logo">
-    <h1 style="margin:0;flex:1;text-align:right">🧮 Calcul Malin</h1>
+    <h1 style="margin:0;flex:1;text-align:right">Apprendre les calcules pour les anfants</h1>
   </header>
   <p style="text-align:center;margin:-6px 0 10px">
     <button id="soundBtn" aria-pressed="true" style="padding:6px 14px;border:2px solid #2563eb;border-radius:12px;background:#fff;color:#2563eb;font-weight:800">🔊 Son activé</button>
@@ -26,7 +29,7 @@
       <div id="band" class="band"></div>
       <div id="rows" class="rows"></div>
       <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
-      <button id="validBtn" class="big">Vérifier</button>
+      <button id="validBtn" class="big" disabled>Vérifier</button>
     </section>
     <div id="syncStatus" class="sync"></div>
   </div>
@@ -85,7 +88,6 @@ function saveProg() {
 let prog = loadProg();
 let cur = Math.min(prog.unlocked, N - 1);
 
-/* État de révélation temporaire de la solution (5 s) */
 let revealTimer = null;
 let countdownTimer = null;
 let isRevealing = false;
@@ -107,7 +109,7 @@ function allInputsFilled() {
   return inputs.every(inp => {
     if (inp.readOnly) return true;
     const v = inp.value.trim();
-    return v !== '' && v !== '-';
+    return v !== '' && v !== '-' && !Number.isNaN(parseInt(v, 10));
   });
 }
 
@@ -146,10 +148,13 @@ function renderColumn(focusFirst = false) {
       inp.value = prog.answers[cur][i];
       inp.readOnly = true;
     }
-    inp.addEventListener('input', e => {
-      e.target.value = clean(e.target.value);
+    const onFieldChange = () => {
+      inp.value = clean(inp.value);
       updateValidBtnState();
-    });
+    };
+    inp.addEventListener('input', onFieldChange);
+    inp.addEventListener('change', onFieldChange);
+    inp.addEventListener('keyup', onFieldChange);
     inp.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
@@ -185,7 +190,10 @@ function onEnter(i) {
 
 function validate() {
   if (prog.done[cur]) return next();
-  if (isRevealing || !allInputsFilled()) return;
+  if (isRevealing || !allInputsFilled()) {
+    updateValidBtnState();
+    return;
+  }
 
   const col = COLUMNS[cur];
   const inputs = [...$('rows').querySelectorAll('input')];
@@ -226,7 +234,6 @@ function validate() {
 
   playFail();
 
-  /* Afficher toute la solution pendant 5 secondes, puis réinitialiser uniquement les mauvaises réponses */
   isRevealing = true;
   inputs.forEach((inp, i) => {
     const row = inp.closest('.row');
