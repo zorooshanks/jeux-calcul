@@ -1,626 +1,311 @@
-<!DOCTYPE html>
-<html lang="fr" dir="ltr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#2563eb">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<title>Calcul Malin</title>
-<link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<div id="app">
-  <header class="app-head">
-    <img src="logo.png" alt="AfnaySoft" class="logo">
-    <h1 id="appTitle">🧮 Calcul Malin</h1>
-  </header>
+:root {
+  --bg: #eaf3ff;
+  --primary: #0866e8;
+  --ok: #16a34a;
+  --ko: #dc2626;
+  --text: #102b70;
+  --navy: #082f7a;
+  --blue-light: #dbeafe;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: linear-gradient(180deg, #eef6ff 0%, #e4efff 100%);
+  color: var(--text);
+  min-height: 100vh;
+}
+#app {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 0 24px 28px;
+}
+button { font-family: inherit; cursor: pointer; }
 
-  <div class="toolbar">
-    <button id="soundBtn" type="button" aria-pressed="true" class="sound-btn">🔊 Son activé</button>
-    <div class="lang-group" role="group" aria-label="Language">
-      <button type="button" class="lang-btn" data-lang="fr">FR</button>
-      <button type="button" class="lang-btn" data-lang="en">EN</button>
-      <button type="button" class="lang-btn" data-lang="ar">العربية</button>
-    </div>
-  </div>
+/* Barre d'en-tête : logo à gauche, titre au centre, langues à droite */
+header.app-head {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  width: calc(100% + 48px);
+  margin: 0 -24px 14px;
+  min-height: 112px;
+  padding: 14px 4%;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(250px, 1.5fr) minmax(190px, 1fr);
+  align-items: center;
+  gap: 20px;
+  direction: ltr;
+  background: linear-gradient(110deg, #062b70, #0845a5 55%, #062b70);
+  border-bottom: 5px solid #3288f5;
+  border-radius: 0 0 24px 24px;
+  box-shadow: 0 8px 22px rgba(8, 47, 122, .22);
+}
+.logo {
+  display: block;
+  width: 180px;
+  max-width: 100%;
+  max-height: 78px;
+  object-fit: contain;
+  justify-self: start;
+}
+h1 {
+  text-align: center;
+  margin: 0;
+  font-size: clamp(1.8rem, 3.4vw, 3rem);
+  font-weight: 950;
+  color: #fff;
+  letter-spacing: .3px;
+  white-space: nowrap;
+}
+h3 { margin: 0 0 12px; font-size: 1.1rem; }
 
-  <div class="card">
-    <div class="topbar"><span id="progress"></span><span id="doneCount"></span></div>
-    <div class="bar"><div id="bar"></div></div>
+.lang-group {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  direction: ltr;
+}
+.lang-btn {
+  border: 2px solid rgba(111, 183, 255, .55);
+  border-radius: 24px;
+  background: rgba(255,255,255,.07);
+  color: #fff;
+  font-weight: 850;
+  padding: 10px 16px;
+  font-size: .95rem;
+  transition: .2s ease;
+}
+.lang-btn:hover { background: rgba(255,255,255,.16); }
+.lang-btn.active {
+  background: #0879ed;
+  border-color: #49b5ff;
+  box-shadow: 0 0 0 3px rgba(73,181,255,.16);
+}
 
-    <section id="col" class="opcard">
-      <div id="band" class="band"></div>
-      <div id="rows" class="rows"></div>
-      <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
-      <button id="validBtn" type="button" class="big" disabled>Vérifier</button>
-    </section>
-    <div id="syncStatus" class="sync"></div>
-  </div>
+/* Le son reste volontairement en dehors de l'en-tête */
+.toolbar {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  margin: 10px 0 14px;
+}
+.sound-btn {
+  padding: 10px 22px;
+  border: 2px solid #398df5;
+  border-radius: 28px;
+  background: linear-gradient(135deg, #1685ff, #064ecb);
+  color: #fff;
+  font-weight: 850;
+  font-size: 1rem;
+  box-shadow: 0 5px 14px rgba(37,99,235,.22);
+}
+.sound-btn:hover { filter: brightness(1.07); transform: translateY(-1px); }
 
-  <div class="card">
-    <h3 id="pickerTitle">Choisir une colonne</h3>
-    <div id="picker"></div>
-    <button id="resetBtn" type="button" class="link">Recommencer depuis le début</button>
-  </div>
-</div>
+.card {
+  background: #fff;
+  border: 1px solid #d9e8ff;
+  border-radius: 24px;
+  padding: 20px;
+  box-shadow: 0 7px 22px rgba(20, 70, 150, .12);
+  margin-bottom: 18px;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 850;
+  font-size: 1rem;
+  margin-bottom: 8px;
+  gap: 8px;
+}
+.bar {
+  height: 12px;
+  background: #dbeafe;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.bar > div {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #16a34a, #00b65a);
+  transition: width .3s;
+}
+.opcard {
+  border: 5px solid var(--c);
+  border-radius: 24px;
+  overflow: hidden;
+  background: #fff;
+}
+.band {
+  background: linear-gradient(100deg, var(--c), color-mix(in srgb, var(--c) 82%, #fff));
+  color: #fff;
+  font-size: 1.65rem;
+  font-weight: 950;
+  text-align: center;
+  padding: 16px 10px;
+}
+.rows {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 2px solid #d8e6fb;
+  border-radius: 16px;
+  background: #fff;
+  direction: ltr;
+  unicode-bidi: isolate;
+  transition: border-color .2s, background .2s;
+}
+.row.ok { border-color: var(--ok); background: #f0fdf4; }
+.row.ko { border-color: var(--ko); background: #fef2f2; }
+.lab {
+  flex: 1;
+  font-size: clamp(1.05rem, 1.5vw, 1.55rem);
+  font-weight: 850;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: right;
+}
+.row input {
+  flex: 0 0 86px;
+  width: 86px;
+  min-width: 0;
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 850;
+  padding: 7px 4px;
+  border: 2px solid #9fc4ff;
+  border-radius: 13px;
+  font-family: inherit;
+  direction: ltr;
+  unicode-bidi: isolate;
+  color: var(--text);
+  background: #fff;
+}
+.row input:focus { outline: none; border-color: #1675ef; box-shadow: 0 0 0 3px #dbeafe; }
+.row input[readonly] { border-color: transparent; background: transparent; color: var(--ok); }
+.corr { min-width: 24px; color: var(--ko); font-weight: 900; font-size: 1rem; text-align: right; }
+.feedback {
+  min-height: 42px;
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 850;
+  margin: 4px 14px 8px;
+  color: var(--text);
+}
+.feedback.ok { color: var(--ok); }
+.feedback.ko { color: var(--ko); }
+.big {
+  display: block;
+  width: calc(100% - 28px);
+  margin: 0 14px 14px;
+  padding: 16px;
+  border: none;
+  border-radius: 18px;
+  background: linear-gradient(100deg, #0877f9, #0758df);
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 900;
+  box-shadow: 0 5px 14px rgba(8,102,232,.18);
+}
+.big:disabled {
+  background: #a9baf5;
+  color: #fff;
+  cursor: not-allowed;
+  opacity: 1;
+  box-shadow: none;
+}
+@keyframes pop { 0% { transform:scale(1); } 50% { transform:scale(1.06); } 100% { transform:scale(1); } }
+@keyframes shake { 0%,100% { transform:translateX(0); } 20% { transform:translateX(-7px); } 40% { transform:translateX(7px); } 60% { transform:translateX(-5px); } 80% { transform:translateX(5px); } }
+.row.pop { animation: pop .4s ease; }
+.row.shake { animation: shake .4s ease; }
 
-<script>
-const OPS = [
-  { s:'+', name:'Addition',       color:'#16a34a' },
-  { s:'−', name:'Soustraction',   color:'#dc2626' },
-  { s:'×', name:'Multiplication', color:'#2563eb' },
-  { s:'÷', name:'Division',       color:'#9333ea' }
-];
-const PROG_KEY = 'calcul-malin-progression';
-const LANG_KEY = 'calcul-malin-lang';
-const $ = id => document.getElementById(id);
+.pgroup { margin-bottom: 14px; }
+.pname { font-weight: 950; color: var(--c); margin-bottom: 7px; font-size: 1rem; }
+.pbtns { display: grid; grid-template-columns: repeat(9, 1fr); gap: 7px; }
+.pb {
+  padding: 10px 0;
+  border: 2px solid var(--c);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--c);
+  font-weight: 900;
+}
+.pb.done { background: var(--c); color: #fff; }
+.pb.cur { box-shadow: 0 0 0 3px #facc15; }
+.pb:disabled { opacity: .35; cursor: not-allowed; }
+.link {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: none;
+  background: none;
+  color: var(--primary);
+  font-weight: 800;
+}
+.sync { text-align: center; font-size: .9rem; color: #475569; margin-top: 8px; min-height: 20px; }
 
-const I18N = {
-  fr: {
-    docTitle: 'Calcul Malin',
-    title: '🧮 Calcul Malin',
-    soundOn: '🔊 Son activé',
-    soundOff: '🔇 Son coupé',
-    colOf: (cur, n) => `Colonne ${cur} / ${n}`,
-    doneCount: count => `✅ ${count} réussie(s)`,
-    band: (opName, k) => `${opName} · table de ${k}`,
-    verify: 'Vérifier',
-    nextCol: 'Colonne suivante ➜',
-    allDone: '🏆 Toutes les colonnes sont réussies',
-    colDone: '🎉 Colonne réussie : 10 / 10',
-    reveal: (ok, total, s) => `${ok} / ${total} : solution affichée (${s}s), seules les erreurs seront réinitialisées...`,
-    pickerTitle: 'Choisir une colonne',
-    reset: 'Recommencer depuis le début',
-    resetConfirm: 'Recommencer depuis la première colonne ?',
-    saving: '☁️ Sauvegarde en cours...',
-    saved: '☁️ Progression enregistrée',
-    offline: '⚠️ Hors ligne (sauvegarde locale)',
-    synced: '☁️ Synchronisé avec Google Sheets',
-    localMode: '⚠️ Mode local',
-    ops: { '+': 'Addition', '−': 'Soustraction', '×': 'Multiplication', '÷': 'Division' }
-  },
-  en: {
-    docTitle: 'Smart Math',
-    title: '🧮 Smart Math',
-    soundOn: '🔊 Sound on',
-    soundOff: '🔇 Sound off',
-    colOf: (cur, n) => `Column ${cur} / ${n}`,
-    doneCount: count => `✅ ${count} completed`,
-    band: (opName, k) => `${opName} · table of ${k}`,
-    verify: 'Check',
-    nextCol: 'Next column ➜',
-    allDone: '🏆 All columns completed',
-    colDone: '🎉 Column completed: 10 / 10',
-    reveal: (ok, total, s) => `${ok} / ${total}: answer shown (${s}s), only mistakes will reset...`,
-    pickerTitle: 'Choose a column',
-    reset: 'Start over from the beginning',
-    resetConfirm: 'Start over from the first column?',
-    saving: '☁️ Saving...',
-    saved: '☁️ Progress saved',
-    offline: '⚠️ Offline (local save)',
-    synced: '☁️ Synced with Google Sheets',
-    localMode: '⚠️ Local mode',
-    ops: { '+': 'Addition', '−': 'Subtraction', '×': 'Multiplication', '÷': 'Division' }
-  },
-  ar: {
-    docTitle: 'الحساب الذكي',
-    title: '🧮 الحساب الذكي',
-    soundOn: '🔊 الصوت مفعّل',
-    soundOff: '🔇 الصوت متوقف',
-    colOf: (cur, n) => `العمود ${cur} / ${n}`,
-    doneCount: count => `✅ ${count} ناجح`,
-    band: (opName, k) => `${opName} · جدول ${k}`,
-    verify: 'تحقق',
-    nextCol: 'العمود التالي ➜',
-    allDone: '🏆 تم إكمال جميع الأعمدة',
-    colDone: '🎉 تم إكمال العمود: 10 / 10',
-    reveal: (ok, total, s) => `${ok} / ${total}: عرض الحل (${s}ث)، سيتم إعادة ضبط الأخطاء فقط...`,
-    pickerTitle: 'اختر عمودًا',
-    reset: 'البدء من البداية',
-    resetConfirm: 'هل تريد البدء من العمود الأول؟',
-    saving: '☁️ جارٍ الحفظ...',
-    saved: '☁️ تم حفظ التقدم',
-    offline: '⚠️ غير متصل (حفظ محلي)',
-    synced: '☁️ متزامن مع Google Sheets',
-    localMode: '⚠️ الوضع المحلي',
-    ops: { '+': 'الجمع', '−': 'الطرح', '×': 'الضرب', '÷': 'القسمة' }
+html[dir="rtl"] .topbar { direction: rtl; }
+html[dir="rtl"] .toolbar { justify-content: flex-end; }
+
+@media (max-width: 760px) {
+  #app { padding: 0 12px 20px; }
+  header.app-head {
+    width: calc(100% + 24px);
+    margin: 0 -12px 12px;
+    min-height: 82px;
+    padding: 10px 12px;
+    grid-template-columns: 82px minmax(0, 1fr) auto;
+    gap: 8px;
+    border-radius: 0 0 18px 18px;
   }
-};
-
-let lang = ['fr', 'en', 'ar'].includes(localStorage.getItem(LANG_KEY)) ? localStorage.getItem(LANG_KEY) : 'fr';
-const t = () => I18N[lang];
-
-function makeRows(op, k) {
-  const rows = [];
-  if (op === '+') for (let b = 0; b <= 9; b++) rows.push({ a:k, b, sym:'+', ans:k + b });
-  if (op === '−') for (let a = 0; a <= 9; a++) rows.push({ a, b:k, sym:'−', ans:a - k });
-  if (op === '×') for (let b = 0; b <= 9; b++) rows.push({ a:k, b, sym:'×', ans:k * b });
-  if (op === '÷') for (let q = 0; q <= 9; q++) rows.push({ a:k * q, b:k, sym:'÷', ans:q });
-  return rows;
+  .logo { width: 76px; max-height: 56px; }
+  h1 { font-size: clamp(1.15rem, 4vw, 1.8rem); white-space: normal; }
+  .lang-group { gap: 4px; }
+  .lang-btn { padding: 7px 8px; font-size: .78rem; border-radius: 18px; }
+  .toolbar { margin: 10px 0 12px; }
+  .sound-btn { padding: 8px 16px; font-size: .92rem; }
+  .card { padding: 12px; border-radius: 18px; }
+  .rows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; padding: 10px; }
+  .row { padding: 7px; gap: 5px; border-radius: 12px; }
+  .row input { flex-basis: 58px; width: 58px; font-size: 1.1rem; padding: 5px 2px; }
+  .lab { font-size: .98rem; }
+  .band { font-size: 1.25rem; padding: 12px 8px; }
+  .rows .row:last-child { grid-column: 1 / -1; max-width: 100%; }
+  .pbtns { gap: 4px; }
+  .pb { padding: 8px 0; }
 }
-
-const COLUMNS = [];
-OPS.forEach(o => {
-  for (let k = 1; k <= 9; k++) {
-    COLUMNS.push({ op:o.s, name:o.name, color:o.color, k, rows:makeRows(o.s, k) });
+@media (max-width: 420px) {
+  header.app-head {
+    grid-template-columns: 62px minmax(0, 1fr);
+    grid-template-areas: "logo title" "langs langs";
+    row-gap: 7px;
   }
-});
-const N = COLUMNS.length;
-
-function loadProg() {
-  try {
-    const p = JSON.parse(localStorage.getItem(PROG_KEY));
-    if (p) return {
-      unlocked: typeof p.unlocked === 'number' ? p.unlocked : 0,
-      done: p.done && typeof p.done === 'object' ? p.done : {},
-      answers: p.answers && typeof p.answers === 'object' ? p.answers : {}
-    };
-  } catch (e) {}
-  return { unlocked:0, done:{}, answers:{} };
+  .logo { grid-area: logo; width: 58px; }
+  h1 { grid-area: title; text-align: center; }
+  .lang-group { grid-area: langs; justify-content: center; }
+  .lang-btn { padding: 5px 12px; }
+  .rows { grid-template-columns: 1fr; }
+  .rows .row:last-child { grid-column: auto; }
+  .row input { flex-basis: 68px; width: 68px; }
 }
-function saveProg() {
-  try { localStorage.setItem(PROG_KEY, JSON.stringify(prog)); } catch (e) {}
-  syncToServer();
-}
-
-let prog = loadProg();
-let cur = Math.min(prog.unlocked, N - 1);
-
-let revealTimer = null;
-let countdownTimer = null;
-let isRevealing = false;
-let revealState = null;
-
-function clearRevealTimers() {
-  if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
-  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
-  isRevealing = false;
-  revealState = null;
-}
-
-function clean(v) {
-  return v.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '').slice(0, 4);
-}
-function doneCount() { return Object.keys(prog.done).length; }
-
-function allInputsFilled() {
-  const inputs = [...$('rows').querySelectorAll('input')];
-  if (!inputs.length) return false;
-  return inputs.every(inp => {
-    if (inp.readOnly) return true;
-    const v = inp.value.trim();
-    return v !== '' && v !== '-' && !Number.isNaN(parseInt(v, 10));
-  });
-}
-
-function updateValidBtnState() {
-  const isDone = !!prog.done[cur];
-  const btn = $('validBtn');
-  if (isDone) {
-    btn.textContent = cur + 1 < N ? t().nextCol : t().allDone;
-    btn.disabled = cur + 1 >= N;
-    return;
-  }
-  btn.textContent = t().verify;
-  btn.disabled = isRevealing || !allInputsFilled();
-}
-
-function applyLanguageUI() {
-  document.documentElement.lang = lang;
-  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-  document.title = t().docTitle;
-  $('appTitle').textContent = t().title;
-  $('pickerTitle').textContent = t().pickerTitle;
-  $('resetBtn').textContent = t().reset;
-  document.querySelectorAll('.lang-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.lang === lang);
-  });
-  updateSoundBtn();
-
-  const col = COLUMNS[cur];
-  const isDone = !!prog.done[cur];
-  $('band').textContent = t().band(t().ops[col.op] || col.name, col.k);
-  $('progress').textContent = t().colOf(cur + 1, N);
-  $('doneCount').textContent = t().doneCount(doneCount());
-
-  const fb = $('feedback');
-  if (isRevealing && revealState) {
-    fb.textContent = t().reveal(revealState.ok, revealState.total, revealState.remaining);
-    fb.className = 'feedback ko';
-  } else if (isDone) {
-    fb.textContent = t().colDone;
-    fb.className = 'feedback ok';
-  }
-
-  updateValidBtnState();
-  renderPicker();
-}
-
-function renderColumn(focusFirst = false) {
-  clearRevealTimers();
-  const col = COLUMNS[cur];
-  const isDone = !!prog.done[cur];
-  $('col').style.setProperty('--c', col.color);
-  $('bar').style.width = (doneCount() / N * 100) + '%';
-
-  const rows = $('rows');
-  rows.innerHTML = '';
-  col.rows.forEach((r, i) => {
-    const d = document.createElement('div');
-    d.className = 'row' + (isDone ? ' ok' : '');
-    d.innerHTML = `<span class="lab">${r.a} ${r.sym} ${r.b} =</span>` +
-                  `<input type="text" inputmode="numeric" autocomplete="off" maxlength="4" aria-label="${r.a} ${r.sym} ${r.b}">` +
-                  `<span class="corr"></span>`;
-    const inp = d.querySelector('input');
-    if (isDone && prog.answers[cur] && prog.answers[cur][i] !== undefined) {
-      inp.value = prog.answers[cur][i];
-      inp.readOnly = true;
-    }
-    const onFieldChange = () => {
-      inp.value = clean(inp.value);
-      updateValidBtnState();
-    };
-    inp.addEventListener('input', onFieldChange);
-    inp.addEventListener('change', onFieldChange);
-    inp.addEventListener('keyup', onFieldChange);
-    inp.addEventListener('keydown', e => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      onEnter(i);
-    });
-    rows.appendChild(d);
-  });
-
-  const fb = $('feedback');
-  fb.textContent = isDone ? t().colDone : '';
-  fb.className = 'feedback' + (isDone ? ' ok' : '');
-
-  applyLanguageUI();
-
-  if (focusFirst && !isDone) {
-    const firstInput = rows.querySelector('input:not([readonly])');
-    if (firstInput) firstInput.focus();
-  }
-}
-
-function onEnter(i) {
-  if (isRevealing) return;
-  const inputs = [...$('rows').querySelectorAll('input')];
-  for (let j = i + 1; j < inputs.length; j++) {
-    if (!inputs[j].readOnly) {
-      inputs[j].focus();
-      return;
-    }
-  }
-  if (allInputsFilled()) validate();
-}
-
-function validate() {
-  if (prog.done[cur]) return next();
-  if (isRevealing || !allInputsFilled()) {
-    updateValidBtnState();
-    return;
-  }
-
-  const col = COLUMNS[cur];
-  const inputs = [...$('rows').querySelectorAll('input')];
-  let ok = 0;
-  const wrongIndices = [];
-
-  inputs.forEach((inp, i) => {
-    const row = inp.closest('.row');
-    const corr = row.querySelector('.corr');
-    const ans = col.rows[i].ans;
-    const v = inp.value.trim();
-    const good = v !== '' && v !== '-' && parseInt(v, 10) === ans;
-    if (good) {
-      ok++;
-      row.className = 'row ok';
-      void row.offsetWidth;
-      row.classList.add('pop');
-      inp.readOnly = true;
-      corr.textContent = '';
-    } else {
-      wrongIndices.push(i);
-      row.className = 'row ko';
-      void row.offsetWidth;
-      row.classList.add('shake');
-      corr.textContent = ans;
-    }
-  });
-
-  if (ok === col.rows.length) {
-    playApplause();
-    prog.done[cur] = true;
-    prog.answers[cur] = inputs.map(inp => inp.value.trim());
-    if (cur + 1 < N) prog.unlocked = Math.max(prog.unlocked, cur + 1);
-    saveProg();
-    renderColumn(false);
-    return;
-  }
-
-  playFail();
-
-  isRevealing = true;
-  revealState = { ok, total: col.rows.length, remaining: 5 };
-  inputs.forEach((inp, i) => {
-    const row = inp.closest('.row');
-    const corr = row.querySelector('.corr');
-    inp.value = col.rows[i].ans;
-    inp.readOnly = true;
-    corr.textContent = '';
-    if (!wrongIndices.includes(i)) row.className = 'row ok';
-  });
-
-  const fb = $('feedback');
-  fb.className = 'feedback ko';
-  const updateRevealMsg = () => {
-    fb.textContent = t().reveal(revealState.ok, revealState.total, revealState.remaining);
-  };
-  updateValidBtnState();
-  updateRevealMsg();
-
-  countdownTimer = setInterval(() => {
-    revealState.remaining -= 1;
-    if (revealState.remaining > 0) updateRevealMsg();
-  }, 1000);
-
-  revealTimer = setTimeout(() => {
-    clearRevealTimers();
-    const currentRows = [...$('rows').querySelectorAll('.row')];
-    currentRows.forEach((row, i) => {
-      const inp = row.querySelector('input');
-      const corr = row.querySelector('.corr');
-      corr.textContent = '';
-      if (wrongIndices.includes(i)) {
-        row.className = 'row';
-        inp.value = '';
-        inp.readOnly = false;
-      } else {
-        row.className = 'row ok';
-        inp.value = String(col.rows[i].ans);
-        inp.readOnly = true;
-      }
-    });
-    fb.textContent = '';
-    fb.className = 'feedback';
-    updateValidBtnState();
-    const firstWrong = currentRows.find((_, i) => wrongIndices.includes(i))?.querySelector('input');
-    if (firstWrong) firstWrong.focus();
-  }, 5000);
-}
-
-function next() {
-  if (cur + 1 < N) {
-    cur++;
-    renderColumn(true);
-    window.scrollTo(0, 0);
+@media (min-width: 761px) {
+  .rows .row:last-child {
+    grid-column: 2 / 3;
   }
 }
-
-function renderPicker() {
-  const p = $('picker');
-  p.innerHTML = '';
-  OPS.forEach(o => {
-    const g = document.createElement('div');
-    g.className = 'pgroup';
-    g.style.setProperty('--c', o.color);
-    g.innerHTML = `<div class="pname">${t().ops[o.s] || o.name}</div><div class="pbtns"></div>`;
-    const box = g.querySelector('.pbtns');
-    COLUMNS.forEach((c, idx) => {
-      if (c.op !== o.s) return;
-      const b = document.createElement('button');
-      b.className = 'pb';
-      b.textContent = c.k;
-      if (prog.done[idx]) b.classList.add('done');
-      if (idx === cur) b.classList.add('cur');
-      if (idx > prog.unlocked) b.disabled = true;
-      b.onclick = () => { cur = idx; renderColumn(true); window.scrollTo(0, 0); };
-      box.appendChild(b);
-    });
-    p.appendChild(g);
-  });
-}
-
-document.querySelectorAll('.lang-btn').forEach(btn => {
-  btn.onclick = () => {
-    lang = btn.dataset.lang;
-    localStorage.setItem(LANG_KEY, lang);
-    applyLanguageUI();
-  };
-});
-
-$('validBtn').onclick = () => {
-  initApplause();
-  if (prog.done[cur]) next();
-  else validate();
-};
-
-$('resetBtn').onclick = () => {
-  if (!confirm(t().resetConfirm)) return;
-  clearRevealTimers();
-  prog = { unlocked:0, done:{}, answers:{} };
-  cur = 0;
-  saveProg();
-  renderColumn(true);
-};
-
-function setSyncStatus(msg) {
-  const el = $('syncStatus');
-  if (el) el.textContent = msg;
-}
-
-function syncToServer() {
-  if (!window.google || !google.script || !google.script.run) return;
-  setSyncStatus(t().saving);
-  google.script.run
-    .withSuccessHandler(() => setSyncStatus(t().saved))
-    .withFailureHandler(() => setSyncStatus(t().offline))
-    .saveProgress(prog);
-}
-
-function loadFromServer() {
-  if (!window.google || !google.script || !google.script.run) return;
-  google.script.run
-    .withSuccessHandler(remote => {
-      if (!remote || typeof remote !== 'object') return;
-      const mergedDone = { ...remote.done, ...prog.done };
-      const mergedAnswers = { ...remote.answers, ...prog.answers };
-      const unlocked = Math.max(remote.unlocked || 0, prog.unlocked || 0);
-      prog = { unlocked, done: mergedDone, answers: mergedAnswers };
-      cur = Math.min(prog.unlocked, N - 1);
-      try { localStorage.setItem(PROG_KEY, JSON.stringify(prog)); } catch (e) {}
-      renderColumn(false);
-      setSyncStatus(t().synced);
-    })
-    .withFailureHandler(() => setSyncStatus(t().localMode))
-    .loadProgress();
-}
-
-let soundOn = localStorage.getItem('calcul-malin-son') !== 'off';
-let audioCtx = null;
-
-const applauseAudio = new Audio('applause.mp3');
-applauseAudio.preload = 'none';
-applauseAudio.volume = 0.9;
-
-function audio() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-  return audioCtx;
-}
-
-function initApplause() {
-  if (!soundOn) return;
-  audio();
-  if (applauseAudio.readyState === 0) applauseAudio.load();
-}
-
-function playApplause() {
-  if (!soundOn) return;
-  initApplause();
-  applauseAudio.currentTime = 0;
-  applauseAudio.play().catch(() => synthApplause());
-}
-
-let reverbIn = null;
-function room(c) {
-  if (reverbIn) return reverbIn;
-  const len = 1.4;
-  const ir = c.createBuffer(2, Math.floor(c.sampleRate * len), c.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = ir.getChannelData(ch);
-    for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 2.5);
-  }
-  const conv = c.createConvolver();
-  conv.buffer = ir;
-  const wet = c.createGain();
-  wet.gain.value = 0.35;
-  conv.connect(wet); wet.connect(c.destination);
-  reverbIn = conv;
-  return conv;
-}
-
-function synthApplause() {
-  const c = audio();
-  const t0 = c.currentTime + 0.02;
-  const out = c.createGain();
-  out.gain.value = 0.9;
-  out.connect(c.destination);
-  out.connect(room(c));
-
-  const bedLen = 3;
-  const bed = c.createBuffer(1, Math.floor(c.sampleRate * bedLen), c.sampleRate);
-  const bd = bed.getChannelData(0);
-  for (let j = 0; j < bd.length; j++) bd[j] = Math.random() * 2 - 1;
-  const bsrc = c.createBufferSource();
-  bsrc.buffer = bed;
-  const lp = c.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 900;
-  const bg = c.createGain();
-  bg.gain.setValueAtTime(0.0001, t0);
-  bg.gain.exponentialRampToValueAtTime(0.14, t0 + 0.3);
-  bg.gain.setValueAtTime(0.14, t0 + 1.8);
-  bg.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8);
-  bsrc.connect(lp); lp.connect(bg); bg.connect(out);
-  bsrc.start(t0);
-
-  const total = 2.4;
-  let t = 0;
-  while (t < total) {
-    const p = t / total;
-    const swell = Math.sin(Math.PI * p);
-    clap(c, out, t0 + t, (0.12 + 0.3 * Math.random()) * (0.4 + 0.6 * swell));
-    t += 0.012 + (1 - swell) * 0.07 + Math.random() * 0.03;
-  }
-}
-
-function clap(c, out, when, vol) {
-  const len = 0.025;
-  const buf = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 6);
-  const src = c.createBufferSource();
-  src.buffer = buf;
-  const band = c.createBiquadFilter();
-  band.type = 'bandpass';
-  band.frequency.value = 700 + Math.random() * 1300;
-  band.Q.value = 0.8;
-  const g = c.createGain();
-  g.gain.value = vol;
-  src.connect(band); band.connect(g); g.connect(out);
-  src.start(when);
-}
-
-function playFail() {
-  if (!soundOn) return;
-  const c = audio();
-  const t0 = c.currentTime + 0.02;
-  const dur = 1.1;
-  slide(c, 'triangle', 392, 262, t0, dur, 0.35);
-  slide(c, 'sine', 196, 131, t0, dur, 0.18);
-}
-
-function slide(c, type, f0, f1, t, dur, vol) {
-  const o = c.createOscillator();
-  o.type = type;
-  o.frequency.setValueAtTime(f0, t);
-  o.frequency.linearRampToValueAtTime(f1, t + dur);
-
-  const lfo = c.createOscillator();
-  lfo.frequency.value = 5.5;
-  const depth = c.createGain();
-  depth.gain.setValueAtTime(0, t);
-  depth.gain.linearRampToValueAtTime(7, t + dur);
-  lfo.connect(depth); depth.connect(o.frequency);
-
-  const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.06);
-  g.gain.setValueAtTime(vol, t + dur * 0.7);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-  o.connect(g); g.connect(c.destination);
-  o.start(t); lfo.start(t);
-  o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
-}
-
-function updateSoundBtn() {
-  const btn = $('soundBtn');
-  btn.textContent = soundOn ? t().soundOn : t().soundOff;
-  btn.setAttribute('aria-pressed', String(soundOn));
-}
-$('soundBtn').onclick = () => {
-  soundOn = !soundOn;
-  localStorage.setItem('calcul-malin-son', soundOn ? 'on' : 'off');
-  updateSoundBtn();
-  if (soundOn) initApplause();
-};
-
-renderColumn(false);
-loadFromServer();
-</script>
-</body>
-</html>
