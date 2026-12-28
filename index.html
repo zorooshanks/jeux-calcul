@@ -85,12 +85,46 @@ function saveProg() {
 let prog = loadProg();
 let cur = Math.min(prog.unlocked, N - 1);
 
+/* État de révélation temporaire de la solution (5 s) */
+let revealTimer = null;
+let countdownTimer = null;
+let isRevealing = false;
+
+function clearRevealTimers() {
+  if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
+  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+  isRevealing = false;
+}
+
 function clean(v) {
   return v.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '').slice(0, 4);
 }
 function doneCount() { return Object.keys(prog.done).length; }
 
+function allInputsFilled() {
+  const inputs = [...$('rows').querySelectorAll('input')];
+  if (!inputs.length) return false;
+  return inputs.every(inp => {
+    if (inp.readOnly) return true;
+    const v = inp.value.trim();
+    return v !== '' && v !== '-';
+  });
+}
+
+function updateValidBtnState() {
+  const isDone = !!prog.done[cur];
+  const btn = $('validBtn');
+  if (isDone) {
+    btn.textContent = cur + 1 < N ? 'Colonne suivante ➜' : '🏆 Toutes les colonnes sont réussies';
+    btn.disabled = cur + 1 >= N;
+    return;
+  }
+  btn.textContent = 'Vérifier';
+  btn.disabled = isRevealing || !allInputsFilled();
+}
+
 function renderColumn(focusFirst = false) {
+  clearRevealTimers();
   const col = COLUMNS[cur];
   const isDone = !!prog.done[cur];
   $('col').style.setProperty('--c', col.color);
@@ -112,7 +146,10 @@ function renderColumn(focusFirst = false) {
       inp.value = prog.answers[cur][i];
       inp.readOnly = true;
     }
-    inp.addEventListener('input', e => { e.target.value = clean(e.target.value); });
+    inp.addEventListener('input', e => {
+      e.target.value = clean(e.target.value);
+      updateValidBtnState();
+    });
     inp.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
@@ -125,14 +162,7 @@ function renderColumn(focusFirst = false) {
   fb.textContent = isDone ? '🎉 Colonne réussie : 10 / 10' : '';
   fb.className = 'feedback' + (isDone ? ' ok' : '');
 
-  const btn = $('validBtn');
-  if (isDone) {
-    btn.textContent = cur + 1 < N ? 'Colonne suivante ➜' : '🏆 Toutes les colonnes sont réussies';
-    btn.disabled = cur + 1 >= N;
-  } else {
-    btn.textContent = 'Vérifier';
-    btn.disabled = false;
-  }
+  updateValidBtnState();
   renderPicker();
 
   if (focusFirst && !isDone) {
@@ -142,16 +172,25 @@ function renderColumn(focusFirst = false) {
 }
 
 function onEnter(i) {
+  if (isRevealing) return;
   const inputs = [...$('rows').querySelectorAll('input')];
-  if (i < inputs.length - 1) inputs[i + 1].focus();
-  else validate();
+  for (let j = i + 1; j < inputs.length; j++) {
+    if (!inputs[j].readOnly) {
+      inputs[j].focus();
+      return;
+    }
+  }
+  if (allInputsFilled()) validate();
 }
 
 function validate() {
   if (prog.done[cur]) return next();
+  if (isRevealing || !allInputsFilled()) return;
+
   const col = COLUMNS[cur];
   const inputs = [...$('rows').querySelectorAll('input')];
   let ok = 0;
+  const wrongIndices = [];
 
   inputs.forEach((inp, i) => {
     const row = inp.closest('.row');
@@ -167,6 +206,7 @@ function validate() {
       inp.readOnly = true;
       corr.textContent = '';
     } else {
+      wrongIndices.push(i);
       row.className = 'row ko';
       void row.offsetWidth;
       row.classList.add('shake');
@@ -174,10 +214,8 @@ function validate() {
     }
   });
 
-  if (ok === col.rows.length) playApplause(); else playFail();
-
-  const fb = $('feedback');
   if (ok === col.rows.length) {
+    playApplause();
     prog.done[cur] = true;
     prog.answers[cur] = inputs.map(inp => inp.value.trim());
     if (cur + 1 < N) prog.unlocked = Math.max(prog.unlocked, cur + 1);
@@ -186,10 +224,56 @@ function validate() {
     return;
   }
 
-  fb.textContent = `${ok} / ${col.rows.length} : corrige les cases rouges puis valide à nouveau.`;
+  playFail();
+
+  /* Afficher toute la solution pendant 5 secondes, puis réinitialiser uniquement les mauvaises réponses */
+  isRevealing = true;
+  inputs.forEach((inp, i) => {
+    const row = inp.closest('.row');
+    const corr = row.querySelector('.corr');
+    inp.value = col.rows[i].ans;
+    inp.readOnly = true;
+    corr.textContent = '';
+    if (!wrongIndices.includes(i)) row.className = 'row ok';
+  });
+
+  let remaining = 5;
+  const fb = $('feedback');
   fb.className = 'feedback ko';
-  const firstErr = $('rows').querySelector('.row.ko input');
-  if (firstErr) firstErr.focus();
+  const updateRevealMsg = () => {
+    fb.textContent = `${ok} / ${col.rows.length} : solution affichée (${remaining}s), seules les erreurs seront réinitialisées...`;
+  };
+  updateValidBtnState();
+  updateRevealMsg();
+
+  countdownTimer = setInterval(() => {
+    remaining -= 1;
+    if (remaining > 0) updateRevealMsg();
+  }, 1000);
+
+  revealTimer = setTimeout(() => {
+    clearRevealTimers();
+    const currentRows = [...$('rows').querySelectorAll('.row')];
+    currentRows.forEach((row, i) => {
+      const inp = row.querySelector('input');
+      const corr = row.querySelector('.corr');
+      corr.textContent = '';
+      if (wrongIndices.includes(i)) {
+        row.className = 'row';
+        inp.value = '';
+        inp.readOnly = false;
+      } else {
+        row.className = 'row ok';
+        inp.value = String(col.rows[i].ans);
+        inp.readOnly = true;
+      }
+    });
+    fb.textContent = '';
+    fb.className = 'feedback';
+    updateValidBtnState();
+    const firstWrong = currentRows.find((_, i) => wrongIndices.includes(i))?.querySelector('input');
+    if (firstWrong) firstWrong.focus();
+  }, 5000);
 }
 
 function next() {
@@ -232,6 +316,7 @@ $('validBtn').onclick = () => {
 
 $('resetBtn').onclick = () => {
   if (!confirm('Recommencer depuis la première colonne ?')) return;
+  clearRevealTimers();
   prog = { unlocked:0, done:{}, answers:{} };
   cur = 0;
   saveProg();
