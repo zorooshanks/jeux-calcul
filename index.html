@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2563eb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Calcul Malin</title>
@@ -12,18 +12,20 @@
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; justify-content:center; }
   #app { width:100%; max-width:520px; padding:12px; }
   .logo { width:64px; height:auto; flex-shrink:0; }
+
   @media (min-width: 900px) {
-    #app { max-width:1000px; padding:24px; }
+    #app { max-width:860px; padding:24px; }
     .logo { width:100px; }
     h1 { font-size:2.4rem; }
-    .rows { grid-template-columns:repeat(5,1fr); gap:10px; }
+    .rows { grid-template-columns:repeat(3, 1fr); gap:10px; }
+    .rows .row:last-child { grid-column:2; }
     .lab { font-size:1.15rem; }
     .row input { width:68px; font-size:1.4rem; }
-    .question { font-size:3.2rem; }
     .band { font-size:1.6rem; }
     .pb { padding:12px 0; font-size:1.1rem; }
     .card { padding:22px; }
   }
+
   h1 { text-align:center; margin:8px 0 12px; font-size:2rem; font-weight:900; color:#1e3a8a; }
   h3 { margin:0 0 10px; font-size:1rem; }
   button { font-family:inherit; cursor:pointer; }
@@ -33,7 +35,6 @@
   .bar { height:10px; background:#dbeafe; border-radius:8px; overflow:hidden; margin-bottom:14px; }
   .bar > div { height:100%; width:0; background:var(--ok); transition:width .3s; }
 
-  /* Colonne façon affiche */
   .opcard { border:4px solid var(--c); border-radius:20px; overflow:hidden; }
   .band { background:var(--c); color:#fff; font-size:1.3rem; font-weight:900; text-align:center; padding:10px 8px; text-transform:uppercase; letter-spacing:.5px; }
   .rows { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px; }
@@ -44,7 +45,7 @@
   .row input { width:64px; text-align:center; font-size:1.3rem; font-weight:800; padding:4px; border:2px solid #cbd5e1; border-radius:10px; font-family:inherit; }
   .row input:focus { outline:none; border-color:var(--c); }
   .row input[readonly] { border-color:transparent; background:transparent; color:var(--ok); }
-  .corr { min-width:22px; color:var(--ko); font-weight:900; font-size:1rem; }
+  .corr { min-width:24px; color:var(--ko); font-weight:900; font-size:1rem; text-align:right; }
   .feedback { min-height:44px; text-align:center; font-size:1.05rem; font-weight:800; margin:6px 12px 8px; color:var(--text); }
   .feedback.ok { color:var(--ok); }
   .feedback.ko { color:var(--ko); }
@@ -55,7 +56,6 @@
   .row.pop { animation:pop .4s ease; }
   .row.shake { animation:shake .4s ease; }
 
-  /* Choix de colonne */
   .pgroup { margin-bottom:10px; }
   .pname { font-weight:900; color:var(--c); margin-bottom:4px; font-size:.95rem; }
   .pbtns { display:grid; grid-template-columns:repeat(9,1fr); gap:4px; }
@@ -64,6 +64,7 @@
   .pb.cur { box-shadow:0 0 0 3px #facc15; }
   .pb:disabled { opacity:.35; cursor:not-allowed; }
   .link { display:block; width:100%; margin-top:6px; padding:8px; border:none; background:none; color:var(--primary); font-weight:700; }
+  .sync { text-align:center; font-size:.85rem; color:#475569; margin-top:6px; min-height:20px; }
 </style>
 </head>
 <body>
@@ -72,7 +73,9 @@
     <img src="logo.png" alt="AfnaySoft" class="logo">
     <h1 style="margin:0;flex:1;text-align:right">🧮 Calcul Malin</h1>
   </header>
-  <p style="text-align:center;margin:-6px 0 10px"><button id="soundBtn" style="padding:6px 14px;border:2px solid #2563eb;border-radius:12px;background:#fff;color:#2563eb;font-weight:800">🔊 Son activé</button></p>
+  <p style="text-align:center;margin:-6px 0 10px">
+    <button id="soundBtn" aria-pressed="true" style="padding:6px 14px;border:2px solid #2563eb;border-radius:12px;background:#fff;color:#2563eb;font-weight:800">🔊 Son activé</button>
+  </p>
 
   <div class="card">
     <div class="topbar"><span id="progress"></span><span id="doneCount"></span></div>
@@ -81,9 +84,10 @@
     <section id="col" class="opcard">
       <div id="band" class="band"></div>
       <div id="rows" class="rows"></div>
-      <p id="feedback" class="feedback"></p>
+      <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
       <button id="validBtn" class="big">Vérifier</button>
     </section>
+    <div id="syncStatus" class="sync"></div>
   </div>
 
   <div class="card">
@@ -104,14 +108,6 @@ const WORDS = ['','ONE','TWO','THREE','FOUR','FIVE','SIX','SEVEN','EIGHT','NINE'
 const PROG_KEY = 'calcul-malin-progression';
 const $ = id => document.getElementById(id);
 
-/*
-  Ordre : addition (table 1 à 9), puis soustraction, multiplication, division.
-  Chaque colonne part de 0 et va jusqu'à 9 :
-- Addition       : k + 0 … k + 9
-- Soustraction   : a − k pour a = 0 … 9 (résultats négatifs possibles)
-- Multiplication : k × 0 … k × 9
-- Division       : (k × 0) ÷ k … (k × 9) ÷ k
-*/
 function makeRows(op, k) {
   const rows = [];
   if (op === '+') for (let b = 0; b <= 9; b++) rows.push({ a:k, b, sym:'+', ans:k + b });
@@ -129,7 +125,6 @@ OPS.forEach(o => {
 });
 const N = COLUMNS.length;
 
-/* Progression sauvegardée dans le navigateur */
 function loadProg() {
   try {
     const p = JSON.parse(localStorage.getItem(PROG_KEY));
@@ -143,17 +138,18 @@ function loadProg() {
 }
 function saveProg() {
   try { localStorage.setItem(PROG_KEY, JSON.stringify(prog)); } catch (e) {}
+  syncToServer();
 }
 
 let prog = loadProg();
 let cur = Math.min(prog.unlocked, N - 1);
 
 function clean(v) {
-  return v.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '').slice(0, 3);
+  return v.replace(/[^\d-]/g, '').replace(/(?!^)-/g, '').slice(0, 4);
 }
 function doneCount() { return Object.keys(prog.done).length; }
 
-function renderColumn() {
+function renderColumn(focusFirst = false) {
   const col = COLUMNS[cur];
   const isDone = !!prog.done[cur];
   $('col').style.setProperty('--c', col.color);
@@ -168,7 +164,7 @@ function renderColumn() {
     const d = document.createElement('div');
     d.className = 'row' + (isDone ? ' ok' : '');
     d.innerHTML = `<span class="lab">${r.a} ${r.sym} ${r.b} =</span>` +
-                  `<input type="text" inputmode="numeric" autocomplete="off" maxlength="4">` +
+                  `<input type="text" inputmode="numeric" autocomplete="off" maxlength="4" aria-label="${r.a} ${r.sym} ${r.b}">` +
                   `<span class="corr"></span>`;
     const inp = d.querySelector('input');
     if (isDone && prog.answers[cur] && prog.answers[cur][i] !== undefined) {
@@ -197,6 +193,11 @@ function renderColumn() {
     btn.disabled = false;
   }
   renderPicker();
+
+  if (focusFirst && !isDone) {
+    const firstInput = rows.querySelector('input:not([readonly])');
+    if (firstInput) firstInput.focus();
+  }
 }
 
 function onEnter(i) {
@@ -240,18 +241,20 @@ function validate() {
     prog.answers[cur] = inputs.map(inp => inp.value.trim());
     if (cur + 1 < N) prog.unlocked = Math.max(prog.unlocked, cur + 1);
     saveProg();
-    renderColumn();
+    renderColumn(false);
     return;
   }
 
   fb.textContent = `${ok} / ${col.rows.length} : corrige les cases rouges puis valide à nouveau.`;
   fb.className = 'feedback ko';
+  const firstErr = $('rows').querySelector('.row.ko input');
+  if (firstErr) firstErr.focus();
 }
 
 function next() {
   if (cur + 1 < N) {
     cur++;
-    renderColumn();
+    renderColumn(true);
     window.scrollTo(0, 0);
   }
 }
@@ -273,7 +276,7 @@ function renderPicker() {
       if (prog.done[idx]) b.classList.add('done');
       if (idx === cur) b.classList.add('cur');
       if (idx > prog.unlocked) b.disabled = true;
-      b.onclick = () => { cur = idx; renderColumn(); window.scrollTo(0, 0); };
+      b.onclick = () => { cur = idx; renderColumn(true); window.scrollTo(0, 0); };
       box.appendChild(b);
     });
     p.appendChild(g);
@@ -291,18 +294,49 @@ $('resetBtn').onclick = () => {
   prog = { unlocked:0, done:{}, answers:{} };
   cur = 0;
   saveProg();
-  renderColumn();
+  renderColumn(true);
 };
+
+/* ---------- SYNCHRO GOOGLE APPS SCRIPT ---------- */
+function setSyncStatus(msg) {
+  const el = $('syncStatus');
+  if (el) el.textContent = msg;
+}
+
+function syncToServer() {
+  if (!window.google || !google.script || !google.script.run) return;
+  setSyncStatus('☁️ Sauvegarde en cours...');
+  google.script.run
+    .withSuccessHandler(() => setSyncStatus('☁️ Progression enregistrée'))
+    .withFailureHandler(() => setSyncStatus('⚠️ Hors ligne (sauvegarde locale)'))
+    .saveProgress(prog);
+}
+
+function loadFromServer() {
+  if (!window.google || !google.script || !google.script.run) return;
+  google.script.run
+    .withSuccessHandler(remote => {
+      if (!remote || typeof remote !== 'object') return;
+      const mergedDone = { ...remote.done, ...prog.done };
+      const mergedAnswers = { ...remote.answers, ...prog.answers };
+      const unlocked = Math.max(remote.unlocked || 0, prog.unlocked || 0);
+      prog = { unlocked, done: mergedDone, answers: mergedAnswers };
+      cur = Math.min(prog.unlocked, N - 1);
+      try { localStorage.setItem(PROG_KEY, JSON.stringify(prog)); } catch (e) {}
+      renderColumn(false);
+      setSyncStatus('☁️ Synchronisé avec Google Sheets');
+    })
+    .withFailureHandler(() => setSyncStatus('⚠️ Mode local'))
+    .loadProgress();
+}
 
 /* ---------- SONS ---------- */
 let soundOn = localStorage.getItem('calcul-malin-son') !== 'off';
 let audioCtx = null;
 
-// Préchargement du MP3 sans lecture automatique (attend le clic)
 const applauseAudio = new Audio('applause.mp3');
-applauseAudio.preload = 'auto';
+applauseAudio.preload = 'none';
 applauseAudio.volume = 0.9;
-applauseAudio.load();
 
 function audio() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -313,12 +347,9 @@ function audio() {
 function initApplause() {
   if (!soundOn) return;
   audio();
-  if (applauseAudio.readyState === 0) {
-    applauseAudio.load();
-  }
+  if (applauseAudio.readyState === 0) applauseAudio.load();
 }
 
-/* Applaudissements : le fichier MP3 fourni ; à défaut, le son synthétisé ci-dessous */
 function playApplause() {
   if (!soundOn) return;
   initApplause();
@@ -326,7 +357,6 @@ function playApplause() {
   applauseAudio.play().catch(() => synthApplause());
 }
 
-/* Applaudissements synthétisés : une foule de claquements, dans une petite salle (réverbération) */
 let reverbIn = null;
 function room(c) {
   if (reverbIn) return reverbIn;
@@ -334,9 +364,7 @@ function room(c) {
   const ir = c.createBuffer(2, Math.floor(c.sampleRate * len), c.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = ir.getChannelData(ch);
-    for (let j = 0; j < d.length; j++) {
-      d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 2.5);
-    }
+    for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 2.5);
   }
   const conv = c.createConvolver();
   conv.buffer = ir;
@@ -386,9 +414,7 @@ function clap(c, out, when, vol) {
   const len = 0.025;
   const buf = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate);
   const d = buf.getChannelData(0);
-  for (let j = 0; j < d.length; j++) {
-    d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 6);
-  }
+  for (let j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 6);
   const src = c.createBufferSource();
   src.buffer = buf;
   const band = c.createBiquadFilter();
@@ -401,7 +427,6 @@ function clap(c, out, when, vol) {
   src.start(when);
 }
 
-/* Échec : une glissade descendante avec un léger vibrato, façon « trombone triste » */
 function playFail() {
   if (!soundOn) return;
   const c = audio();
@@ -436,7 +461,9 @@ function slide(c, type, f0, f1, t, dur, vol) {
 }
 
 function updateSoundBtn() {
-  $('soundBtn').textContent = soundOn ? '🔊 Son activé' : '🔇 Son coupé';
+  const btn = $('soundBtn');
+  btn.textContent = soundOn ? '🔊 Son activé' : '🔇 Son coupé';
+  btn.setAttribute('aria-pressed', String(soundOn));
 }
 $('soundBtn').onclick = () => {
   soundOn = !soundOn;
@@ -447,7 +474,8 @@ $('soundBtn').onclick = () => {
 
 /* ---------- INIT ---------- */
 updateSoundBtn();
-renderColumn();
+renderColumn(false);
+loadFromServer();
 </script>
 </body>
 </html>
